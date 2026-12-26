@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MedChain, tableau de bord</title>
+<style>
+:root{--ink:#14292e;--mute:#5a7076;--line:#d3dee0;--bg:#f3f7f7;--card:#fff;--ac:#0b6e6e;--bad:#b3261e;--ok:#1c7a43}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+header{display:flex;gap:24px;align-items:baseline;flex-wrap:wrap;padding:20px 28px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 10px}main{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:18px 28px}
+section{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;overflow-x:auto}.w{grid-column:1/-1}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th{color:var(--mute);font-weight:500}
+th,td{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+button{font:inherit;padding:8px 14px;margin:0 8px 8px 0;border:1px solid var(--ac);border-radius:5px;background:var(--ac);color:#fff;cursor:pointer}
+button:disabled{opacity:.5}button:focus-visible{outline:3px solid #7cc}.bar{display:inline-block;height:9px;background:var(--ac);vertical-align:middle;margin-right:8px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.m{color:var(--mute)}ol{margin:8px 0 0;padding-left:22px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+</style></head><body>
+<header><h1>MedChain</h1><span id="s" class="m">connexion...</span></header>
+<main>
+<section class="w"><h2>Scénarios</h2>
+<button data-s="urgence">Urgence vitale</button><button data-s="revocation">Révocation</button>
+<button data-s="intrusion">Accès non autorisé</button><button data-s="malveillant">Établissement malveillant</button>
+<ol id="r"></ol></section>
+<section><h2>Réputation des établissements</h2><table id="v"></table></section>
+<section><h2>Derniers blocs</h2><table id="b"></table></section>
+<section class="w"><h2>Journal d'accès</h2><table id="a"></table></section>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+function fill(t,head,rows){t.replaceChildren();const h=t.insertRow();head.forEach(x=>{const c=document.createElement('th');c.textContent=x;h.append(c)});
+rows.forEach(r=>{const tr=t.insertRow();r.forEach(x=>{const c=tr.insertCell();x instanceof Node?c.append(x):c.textContent=x})})}
+function span(t,c){const e=document.createElement('span');e.textContent=t;e.className=c;return e}
+function bar(x){const s=document.createElement('span'),b=document.createElement('span');b.className='bar';b.style.width=x*80+'px';s.append(b,x.toFixed(2));return s}
+async function tick(){try{const d=await(await fetch('/api/status')).json();
+$('s').textContent=`Hauteur ${d.hauteur}, ${d.validateurs.length} établissements, `+(d.alerte?'ALERTE : validation renforcée':'fonctionnement normal');$('s').className=d.alerte?'bad':'m';
+fill($('v'),['Nom','Catégorie','Poids','P','C','I','État'],d.validateurs.map(v=>[v.id,v.cat,bar(v.poids),v.P.toFixed(2),v.C.toFixed(2),v.I.toFixed(2),v.quarantaine?span('quarantaine','bad'):span('actif','ok')]));
+fill($('b'),['Bloc','Mode','Leader','Tx','Votes','Vue','Preuves'],d.blocs.map(b=>[b.h,b.mode,b.leader,b.tx,b.votes,b.vue,b.preuves]));
+fill($('a'),['Bloc','Praticien','Dossier','Type','Décision','Motif','Audit'],d.audit.map(e=>[e.h,e.who,e.record,e.kind,e.ok?span('autorisé','ok'):span('refusé','bad'),e.why,e.level]))
+}catch(e){$('s').textContent='serveur injoignable';$('s').className='bad'}}
+document.querySelectorAll('button').forEach(b=>b.onclick=async()=>{const all=document.querySelectorAll('button');all.forEach(x=>x.disabled=true);$('r').replaceChildren(span('en cours...','m'));
+try{const d=await(await fetch('/demo/'+b.dataset.s,{method:'POST'})).json();
+$('r').replaceChildren(...(Array.isArray(d)?d:[{ok:false,etape:'Erreur',detail:d.issue[0].diagnostics}]).map(s=>{const l=document.createElement('li');l.append(span(s.ok?'OK ':'ÉCHEC ',s.ok?'ok':'bad'),s.etape+' : '+s.detail);return l}))}
+catch(e){$('r').replaceChildren(span('Échec de la requête','bad'))}
+all.forEach(x=>x.disabled=false);tick()});
+tick();setInterval(tick,1500);
+</script></body></html>

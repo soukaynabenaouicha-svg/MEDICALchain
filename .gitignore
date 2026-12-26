@@ -1,0 +1,13 @@
+__pycache__/
+.pytest_cache/
+node_modules/
+contracts-hardhat/artifacts/
+contracts-hardhat/cache/
+rapport/*.aux
+rapport/*.log
+rapport/*.out
+rapport/*.toc
+rapport/*.fls
+rapport/*.fdb_latexmk
+data/
+data_app/
